@@ -1,7 +1,7 @@
 [Service]
 User=shelly
 Group=shelly
-ExecStart=/opt/home-scripts/dist/shelly
+ExecStart=/usr/local/bin/shelly
 EnvironmentFile=/etc/home-scripts/shelly.env
 Restart=on-failure
 RestartSec=5
