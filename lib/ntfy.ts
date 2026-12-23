@@ -52,7 +52,7 @@ export class NtfyClientFactory {
 
   #timeout: number;
 
-  static fromEnv() {
+  static fromEnv(): NtfyClientFactory {
     return new NtfyClientFactory({
       rootUrl: env.getString("NTFY_URL"),
       token: env.getString("NTFY_TOKEN"),

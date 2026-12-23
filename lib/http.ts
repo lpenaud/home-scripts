@@ -51,6 +51,20 @@ class HttpRouter implements HttpRoute {
   
 }
 
+class NotAllowedMethodRoute implements HttpRoute {
+
+  #allowedMethods: Set<string>;
+
+  constructor(allowedMethods: string[]) {
+    this.#allowedMethods = new Set(["GET", ...allowedMethods]);
+  }
+
+  handle({ req }: HttpHandlerOptions): Response | null {
+    return this.#allowedMethods.has(req.method) ? null : statusResponse(405);
+  } 
+}
+
+
 export class RouterBuilder {
 
   #routes: HttpRoute[];
@@ -71,17 +85,4 @@ export class RouterBuilder {
   build(): HttpRoute {
     return new HttpRouter(this.#routes);
   }
-}
-
-class NotAllowedMethodRoute implements HttpRoute {
-
-  #methods: Set<string>;
-
-  constructor(methods: string[]) {
-    this.#methods = new Set(["GET", ...methods]);
-  }
-
-  handle({ req }: HttpHandlerOptions): Response | null {
-    return this.#methods.has(req.method) ? null : statusResponse(405);
-  } 
 }

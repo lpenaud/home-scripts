@@ -9,7 +9,7 @@ export class IntlFactory {
 
   #locale: Intl.Locale;
 
-  static fromEnv() {
+  static fromEnv(): IntlFactory {
     return new IntlFactory({
       locale: new Intl.Locale(env.getString("HOME_LOCALE", "fr-FR")),
     });
