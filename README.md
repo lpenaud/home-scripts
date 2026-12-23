@@ -10,6 +10,10 @@ A collection of my personal home automation scripts.
 - `src`: Applications implementations
 - `services`: Systemd services
 
+## To do
+
+- [ ] Add a context between routes on the router.
+
 ## Applications
 
 ### Shelly
