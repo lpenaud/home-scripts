@@ -7,7 +7,7 @@ A collection of my personal home automation scripts.
 - `docs`: Documentation
 - `lib`: Re-usable code
 - `scripts`: Bash launchers
-- `src`: Application implementations
+- `src`: Applications implementations
 - `services`: Systemd services
 
 ## Applications
@@ -21,9 +21,9 @@ It's designed to just run and listen on my local network.
 
 #### Environement variables
 
-- `NTFY_URL`: URL of a [ntfy](https://ntfy.sh/) instance
-- `NTFY_TOKEN`: User token
-- `NTFY_TIMEOUT`: Connection timeout
-- `NTFY_TOPIC`: Notification topic
-- `SERVER_HOSTNAME`: Server hostname to bind
-- `SERVER_PORT`: Server port to bind
+- `NTFY_URL`: URL of a [ntfy](https://ntfy.sh/) instance, **required**.
+- `NTFY_TOKEN`: User token, **required**.
+- `NTFY_TIMEOUT`: Connection timeout in millisecondsm, by default _10 seconds_.
+- `NTFY_TOPIC`: Notification topic, **required**.
+- `SERVER_HOSTNAME`: Server hostname to bind, by default _any address_.
+- `SERVER_PORT`: Server port to bind, by default _8000_.
