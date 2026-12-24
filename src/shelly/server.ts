@@ -1,13 +1,13 @@
 import * as env from "@lib/env.ts";
 import { IntlFactory } from "@lib/intl.ts";
 import { NtfyClientFactory } from "@lib/ntfy.ts";
-import { WasherRouter } from "./routes/washer.ts";
+import { getWasherRouter } from "./routes/washer.ts";
 import { HttpRoute, RouterBuilder, statusResponse } from "@lib/http.ts";
 
 function getRouter(): HttpRoute {
   const intlFactory = IntlFactory.fromEnv();
   const ntfyFactory = NtfyClientFactory.fromEnv();
-  const washer = new WasherRouter({
+  const washer = getWasherRouter({
     durationFormat: intlFactory.durationFormat({
       style: "long",
     }),
@@ -18,8 +18,7 @@ function getRouter(): HttpRoute {
     urlPathname: "/washer",
   });
   return new RouterBuilder()
-    .allowedMethods()
-    .add(washer)
+    .addRoute(washer)
     .build();
 }
 
@@ -33,13 +32,15 @@ async function main(): Promise<number> {
       console.log(`Server listening to http://${addr.hostname}:${addr.port}`);
     },
   }, async (req, info) => {
-    const res = await router.handle({
+    const result = await router.handle({
       req,
       remoteAddress: info.remoteAddr.hostname,
+      data: null,
     });
-    if (res === null) {
-      return statusResponse(404);
+    if (result === null || !("res" in result)) {
+      return statusResponse(404).res;
     }
+    const { res } = result;
     console.log(
       Temporal.Now.plainDateTimeISO().toLocaleString(),
       "GET",

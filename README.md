@@ -12,7 +12,7 @@ A collection of my personal home automation scripts.
 
 ## To do
 
-- [ ] Add a context between routes on the router.
+- [x] Add a context between routes on the router.
 
 ## Applications
 

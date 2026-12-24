@@ -1,24 +1,43 @@
 import { STATUS_TEXT, StatusCode } from "@std/http";
 import { MaybeAsync } from "./utils.ts";
 
-export function statusResponse(code: StatusCode): Response {
+export function statusResponse(code: StatusCode): HttpHandlerFinalResult {
   const text = STATUS_TEXT[code];
-  return new Response(`${code} ${text}`, {
-    status: code,
-    statusText: text,
-  });
+  return {
+    res: new Response(`${code} ${text}`, {
+      status: code,
+      statusText: text,
+    }),
+  };
 }
 
-export interface HttpHandlerOptions {
+export interface HttpHandlerContext<D> {
   req: Request;
   remoteAddress: string;
+  data: D;
 }
 
-export interface HttpRoute {
-  handle(options: HttpHandlerOptions): MaybeAsync<Response | null>;
+export interface HttpHandlerFinalResult {
+  res: Response;
 }
 
-async function handleError(route: HttpRoute, options: HttpHandlerOptions): Promise<Response | null> {
+export interface HttpHandlerNextResult<N> {
+  next: N;
+}
+
+export type HttpHandlerResult<N> =
+  | null
+  | HttpHandlerNextResult<N>
+  | HttpHandlerFinalResult;
+
+export interface HttpRoute<D = unknown, N = unknown> {
+  handle(ctx: HttpHandlerContext<D>): MaybeAsync<HttpHandlerResult<N>>;
+}
+
+async function handleError<D, N>(
+  route: HttpRoute<D, N>,
+  options: HttpHandlerContext<D>,
+): Promise<HttpHandlerResult<N | never>> {
   try {
     return await route.handle(options);
   } catch (error) {
@@ -27,62 +46,94 @@ async function handleError(route: HttpRoute, options: HttpHandlerOptions): Promi
   }
 }
 
-class HttpRouter implements HttpRoute {
-
+class HttpRouter implements HttpRoute<unknown, unknown> {
   #routes: HttpRoute[];
 
-  constructor(handlers: HttpRoute[]) {
-    this.#routes = [...handlers];
+  constructor(...handlers: HttpRoute[]) {
+    this.#routes = handlers;
   }
 
-  async handle(options: HttpHandlerOptions): Promise<Response | null> {
-    const { req, remoteAddress } = options;
+  async handle(
+    { data, remoteAddress, req }: HttpHandlerContext<unknown>,
+  ): Promise<HttpHandlerResult<unknown>> {
     for (const route of this.#routes) {
-      const res = await handleError(route, {
+      const result = await handleError(route, {
         req,
         remoteAddress,
+        data,
       });
-      if (res !== null) {
-        return res;
+      if (result === null) {
+        continue;
       }
+      if ("res" in result) {
+        return result;
+      }
+      data = result.next;
     }
     return null;
   }
-  
 }
 
-class NotAllowedMethodRoute implements HttpRoute {
-
+class NotAllowedMethodRoute<D> implements HttpRoute<D, D> {
   #allowedMethods: Set<string>;
 
   constructor(allowedMethods: string[]) {
     this.#allowedMethods = new Set(["GET", ...allowedMethods]);
   }
 
-  handle({ req }: HttpHandlerOptions): Response | null {
-    return this.#allowedMethods.has(req.method) ? null : statusResponse(405);
-  } 
+  handle({ req, data }: HttpHandlerContext<D>): HttpHandlerResult<D> {
+    return this.#allowedMethods.has(req.method)
+      ? { next: data }
+      : statusResponse(405);
+  }
 }
 
+class URLPatternHttpRoute implements HttpRoute<HttpRoute, URLPatternResult> {
+  #pattern: URLPattern;
 
-export class RouterBuilder {
+  constructor(pattern: URLPattern) {
+    this.#pattern = pattern;
+  }
 
+  handle(
+    { req }: HttpHandlerContext<unknown>,
+  ): HttpHandlerResult<URLPatternResult> {
+    const match = this.#pattern.exec(req.url);
+    if (match === null) {
+      return null;
+    }
+    return {
+      next: match,
+    };
+  }
+}
+
+export class RouterBuilder<D = unknown> {
   #routes: HttpRoute[];
 
-  constructor() {
-    this.#routes = [];
+  constructor(...routes: HttpRoute[]) {
+    this.#routes = routes;
   }
 
-  allowedMethods(...methods: string[]): this {
-    return this.add(new NotAllowedMethodRoute(methods));
+  allowedMethods(...methods: string[]): RouterBuilder<D> {
+    return this.addRoute(new NotAllowedMethodRoute(methods));
   }
 
-  add(handler: HttpRoute): this {
-    this.#routes.push(handler);
-    return this;
+  pattern(pattern: URLPattern): RouterBuilder<URLPatternResult> {
+    return this.addRoute(new URLPatternHttpRoute(pattern));
   }
 
-  build(): HttpRoute {
-    return new HttpRouter(this.#routes);
+  addHandler<N>(handle: HttpRoute<D, N>["handle"]): RouterBuilder<N> {
+    return this.addRoute({
+      handle,
+    });
+  }
+
+  addRoute<N>(route: HttpRoute<D, N>): RouterBuilder<N> {
+    return new RouterBuilder(...this.#routes, route);
+  }
+
+  build(): HttpRoute<unknown, unknown> {
+    return new HttpRouter(...this.#routes);
   }
 }

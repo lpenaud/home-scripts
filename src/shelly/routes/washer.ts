@@ -1,24 +1,31 @@
-import { HttpHandlerOptions, HttpRoute, statusResponse } from "@lib/http.ts";
+import {
+  HttpHandlerContext,
+  HttpHandlerResult,
+  HttpRoute,
+  RouterBuilder,
+  statusResponse,
+} from "@lib/http.ts";
 import { NtfyClient } from "@lib/ntfy.ts";
 import { isRequired } from "@lib/utils.ts";
 
-export interface WasherRouterOptions {
+export interface WasherRouteOptions {
   ntfyClient: NtfyClient;
   threshold: number;
   period: number;
-  urlPathname: string;
   timeFormat: Intl.DateTimeFormat;
   durationFormat: Intl.DurationFormat;
 }
 
-export class WasherRouter implements HttpRoute {
+interface WasherRouteSearchParams {
+  apower: number;
+}
+
+class WasherRoute implements HttpRoute<WasherRouteSearchParams, never> {
   #ntfyClient: NtfyClient;
 
   #threshold: number;
 
   #period: number;
-
-  #urlPattern: URLPattern;
 
   #timeFormat: Intl.DateTimeFormat;
 
@@ -29,31 +36,21 @@ export class WasherRouter implements HttpRoute {
   #lowPowerSince: Temporal.Instant | null;
 
   constructor(
-    { durationFormat, ntfyClient, period, threshold, timeFormat, urlPathname }:
-      WasherRouterOptions,
+    { durationFormat, ntfyClient, period, threshold, timeFormat }:
+      WasherRouteOptions,
   ) {
     this.#ntfyClient = isRequired(ntfyClient, "ntfyClient");
     this.#threshold = isRequired(threshold, "threshold");
     this.#period = isRequired(period, "period");
-    this.#urlPattern = new URLPattern({
-      pathname: isRequired(urlPathname, "urlPathname"),
-      search: "?apower=:apower",
-    });
     this.#timeFormat = isRequired(timeFormat, "timeFormat");
     this.#durationFormat = isRequired(durationFormat, "durationFormat");
     this.#start = null;
     this.#lowPowerSince = null;
   }
 
-  async handle({ req }: HttpHandlerOptions): Promise<Response | null> {
-    const match = this.#urlPattern.exec(req.url);
-    if (match === null) {
-      return null;
-    }
-    const apower = parseFloat(match.search.groups.apower as string);
-    if (isNaN(apower)) {
-      return statusResponse(400);
-    }
+  async handle(
+    { data: { apower } }: HttpHandlerContext<WasherRouteSearchParams>,
+  ): Promise<HttpHandlerResult<never>> {
     if (apower >= this.#threshold) {
       this.#lowPowerSince = null;
       if (this.#start === null) {
@@ -99,4 +96,31 @@ export class WasherRouter implements HttpRoute {
     }
     return statusResponse(200);
   }
+}
+
+interface WasherGetRouterOptions extends WasherRouteOptions {
+  urlPathname: string;
+}
+
+export function getWasherRouter(
+  options: WasherGetRouterOptions,
+): HttpRoute {
+  return new RouterBuilder()
+    .allowedMethods()
+    .pattern(
+      new URLPattern({
+        pathname: isRequired(options.urlPathname, "urlPathname"),
+        search: "?apower=:apower",
+      }),
+    )
+    .addHandler<WasherRouteSearchParams>(({ data }) => {
+      const apower = parseFloat(data.search.groups.apower as string);
+      return Number.isNaN(apower) ? statusResponse(400) : {
+        next: {
+          apower,
+        },
+      };
+    })
+    .addRoute(new WasherRoute(options))
+    .build();
 }

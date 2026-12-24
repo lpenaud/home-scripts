@@ -6,7 +6,6 @@ export interface IntlFactoryOptions {
 }
 
 export class IntlFactory {
-
   #locale: Intl.Locale;
 
   static fromEnv(): IntlFactory {
@@ -19,7 +18,9 @@ export class IntlFactory {
     this.#locale = isRequired(locale, "locale");
   }
 
-  timeFormat(style: Intl.DateTimeFormatOptions["timeStyle"]): Intl.DateTimeFormat {
+  timeFormat(
+    style: Intl.DateTimeFormatOptions["timeStyle"],
+  ): Intl.DateTimeFormat {
     return this.dateTimeFormat({
       timeStyle: style,
     });
