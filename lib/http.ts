@@ -11,10 +11,17 @@ export function statusResponse(code: StatusCode): HttpHandlerFinalResult {
   };
 }
 
-export interface HttpHandlerContext<D> {
+interface MiddlewareContext {
   req: Request;
   remoteAddress: string;
+}
+
+export interface HttpHandlerContext<D> extends MiddlewareContext {
   data: D;
+}
+
+export interface AfterMiddlewareContext extends MiddlewareContext {
+  res: Response | null;
 }
 
 export interface HttpHandlerFinalResult {
@@ -34,6 +41,10 @@ export interface HttpRoute<D = unknown, N = unknown> {
   handle(ctx: HttpHandlerContext<D>): MaybeAsync<HttpHandlerResult<N>>;
 }
 
+export type AfterMiddleware = (
+  ctx: AfterMiddlewareContext,
+) => MaybeAsync<Response | null>;
+
 async function handleError<D, N>(
   route: HttpRoute<D, N>,
   options: HttpHandlerContext<D>,
@@ -46,31 +57,57 @@ async function handleError<D, N>(
   }
 }
 
-class HttpRouter implements HttpRoute<unknown, unknown> {
+interface HttpRouterOptions {
+  routes: HttpRoute[];
+  afterMiddlewares: AfterMiddleware[];
+}
+
+class HttpRouter implements HttpRoute {
   #routes: HttpRoute[];
 
-  constructor(...handlers: HttpRoute[]) {
-    this.#routes = handlers;
+  #afterMiddlewares: AfterMiddleware[];
+
+  constructor({ afterMiddlewares, routes }: HttpRouterOptions) {
+    this.#routes = [...routes];
+    this.#afterMiddlewares = [...afterMiddlewares];
   }
 
   async handle(
-    { data, remoteAddress, req }: HttpHandlerContext<unknown>,
+    ctx: HttpHandlerContext<unknown>,
   ): Promise<HttpHandlerResult<unknown>> {
+    let result: HttpHandlerResult<unknown> = null;
     for (const route of this.#routes) {
-      const result = await handleError(route, {
-        req,
-        remoteAddress,
-        data,
-      });
+      result = await handleError(route, ctx);
       if (result === null) {
         continue;
       }
-      if ("res" in result) {
-        return result;
+      if ("next" in result) {
+        ctx.data = result.next;
+      } else if (result.res !== undefined) {
+        break;
       }
-      data = result.next;
     }
-    return null;
+    if (this.#afterMiddlewares.length === 0) {
+      return result;
+    }
+    const res = await this.#afterAll({
+      remoteAddress: ctx.remoteAddress,
+      req: ctx.req,
+      res: result === null ? null : "res" in result ? result.res : null,
+    });
+    return res === null ? null : { res };
+  }
+
+  async #afterAll(ctx: AfterMiddlewareContext): Promise<Response | null> {
+    try {
+      for (const middleware of this.#afterMiddlewares) {
+        ctx.res = await middleware(ctx);
+      }
+    } catch (error) {
+      console.error(error);
+      return statusResponse(500).res;
+    }
+    return ctx.res;
   }
 }
 
@@ -111,8 +148,11 @@ class URLPatternHttpRoute implements HttpRoute<HttpRoute, URLPatternResult> {
 export class RouterBuilder<D = unknown> {
   #routes: HttpRoute[];
 
-  constructor(...routes: HttpRoute[]) {
-    this.#routes = routes;
+  #afterMiddlewares: AfterMiddleware[];
+
+  constructor() {
+    this.#routes = [];
+    this.#afterMiddlewares = [];
   }
 
   allowedMethods(...methods: string[]): RouterBuilder<D> {
@@ -130,10 +170,42 @@ export class RouterBuilder<D = unknown> {
   }
 
   addRoute<N>(route: HttpRoute<D, N>): RouterBuilder<N> {
-    return new RouterBuilder(...this.#routes, route);
+    this.#routes.push(route);
+    return this as unknown as RouterBuilder<N>;
+  }
+
+  afterAll(middleware: AfterMiddleware): this {
+    this.#afterMiddlewares.push(middleware);
+    return this;
+  }
+
+  logger(): this {
+    return this.afterAll(({ req, remoteAddress, res }) => {
+      if (res === null) {
+        return null;
+      }
+      console.log(
+        Temporal.Now.plainDateTimeISO().toLocaleString(),
+        req.method,
+        req.url,
+        res.status,
+        res.statusText,
+        remoteAddress,
+      );
+      return res;
+    });
+  }
+
+  notFound(): this {
+    return this.afterAll(({ res }) =>
+      res === null ? statusResponse(404).res : res
+    );
   }
 
   build(): HttpRoute<unknown, unknown> {
-    return new HttpRouter(...this.#routes);
+    return new HttpRouter({
+      routes: this.#routes,
+      afterMiddlewares: this.#afterMiddlewares,
+    });
   }
 }

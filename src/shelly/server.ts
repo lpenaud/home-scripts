@@ -19,6 +19,8 @@ function getRouter(): HttpRoute {
   });
   return new RouterBuilder()
     .addRoute(washer)
+    .notFound()
+    .logger()
     .build();
 }
 
@@ -40,16 +42,7 @@ async function main(): Promise<number> {
     if (result === null || !("res" in result)) {
       return statusResponse(404).res;
     }
-    const { res } = result;
-    console.log(
-      Temporal.Now.plainDateTimeISO().toLocaleString(),
-      "GET",
-      req.url,
-      res.status,
-      res.statusText,
-      info.remoteAddr.hostname,
-    );
-    return res;
+    return result.res;
   });
   await server.finished;
   return 0;
