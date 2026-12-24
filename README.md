@@ -13,6 +13,9 @@ A collection of my personal home automation scripts.
 ## To do
 
 - [x] Add a context between routes on the router.
+- [ ] Migrate ntfy PAM script [lpenaud/deno-ntfy](https://github.com/lpenaud/deno-ntfy)
+- [ ] Migrate [lpenaud/deno-caddy](https://github.com/lpenaud/deno-caddy)
+- [ ] Migrate [lpenaud/deno-shelly](https://github.com/lpenaud/deno-shelly)
 
 ## Applications
 
