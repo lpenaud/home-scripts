@@ -4,46 +4,48 @@ import type {
 } from "./transmission.ts";
 
 export interface TransmissionRequest<
-  K extends keyof TransmissionRequestArgumentsMap,
+  K extends keyof TransmissionRequestParamsMap,
 > {
+  jsonrpc: "2.0";
   method: K;
-  arguments: TransmissionRequestArgumentsMap[K];
+  params: TransmissionRequestParamsMap[K];
+  id: number;
 }
 
-export interface TransmissionRequestArgumentsMap {
-  "session-get": SessionGetArguments;
-  "torrent-get": TorrentGetArguments;
-  "session-stats": undefined;
-  "torrent-start-now": TorrentActionArguments;
-  "torrent-stop": TorrentActionArguments;
-  "session-close": undefined;
-  "torrent_set": TorrentSetArguments;
-  "torrent_remove": TorrentRemoveArguments;
+export interface TransmissionRequestParamsMap {
+  "session_get": SessionGetParams;
+  "torrent_get": TorrentGetParams;
+  "session_stats": void;
+  "torrent_start_now": TorrentActionParams;
+  "torrent_stop": TorrentActionParams;
+  "session_close": void;
+  "torrent_set": TorrentSetParams;
+  "torrent_remove": TorrentRemoveParams;
 }
 
-export type TransmissionMethod = keyof TransmissionRequestArgumentsMap;
+export type TransmissionMethod = keyof TransmissionRequestParamsMap;
 
-export interface SessionGetArguments {
-  fields: ("version" | "session-id")[];
+export interface SessionGetParams {
+  fields: ("version" | "session_id")[];
 }
 
-export interface TorrentGetArguments {
+export interface TorrentGetParams {
   ids?: TransmissionTorrentIds;
   fields: (keyof TransmissionTorrent)[];
   // "objects" not supported
   format: "table";
 }
 
-export interface TorrentSetArguments {
+export interface TorrentSetParams {
   ids?: TransmissionTorrentIds;
   tracker_list?: string;
 }
 
-export interface TorrentActionArguments {
+export interface TorrentActionParams {
   ids: TransmissionTorrentIds;
 }
 
-export interface TorrentRemoveArguments {
+export interface TorrentRemoveParams {
   ids: TransmissionTorrentIds;
   delete_local_data?: boolean;
 }

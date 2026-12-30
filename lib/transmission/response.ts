@@ -5,33 +5,47 @@ import type {
 } from "./transmission.ts";
 
 export interface TransmissionResponse<
-  K extends keyof TransmissionResponseArgumentsMap,
+  K extends keyof TransmissionResponseResultMap,
 > {
-  arguments: TransmissionResponseArgumentsMap[K];
-  result: "success";
+  jsonrpc: "2.0";
+  result: TransmissionResponseResultMap[K];
+  id: number;
 }
 
-export interface TransmissionResponseArgumentsMap {
-  "torrent-get": TorrentGetResponseArguments;
-  "session-get": void;
-  "session-stats": SessionStatsResponseArguments;
-  "torrent-start-now": void;
-  "torrent-stop": void;
-  "session-close": void;
+export interface TransmissionErrorResponse {
+  jsonrpc: "2.0";
+  error: {
+    code: number;
+    message: string;
+    data: {
+      error_string?: string;
+      result?: Record<string, unknown>;
+    };
+  };
+  id: number;
+}
+
+export interface TransmissionResponseResultMap {
+  "torrent_get": TorrentGetResult;
+  "session_get": void;
+  "session_stats": SessionStatsResult;
+  "torrent_start_now": void;
+  "torrent_stop": void;
+  "session_close": void;
   "torrent_set": unknown;
   "torrent_remove": void;
 }
 
-interface TorrentGetResponseArguments {
+interface TorrentGetResult {
   torrents: [string[], ...PropertyValues<TransmissionTorrent>];
 }
 
-interface SessionStatsResponseArguments {
-  activeTorrentCount: number;
-  downloadSpeed: number;
-  pausedTorrentCount: number;
-  torrentCount: number;
-  uploadSpeed: number;
-  "cumulative-stats": TransmissionSessionStats;
-  "current-stats": TransmissionSessionStats;
+interface SessionStatsResult {
+  active_torrent_count: number;
+  download_speed: number;
+  paused_torrent_count: number;
+  torrent_count: number;
+  upload_speed: number;
+  cumulative_stats: TransmissionSessionStats;
+  current_stats: TransmissionSessionStats;
 }

@@ -4,14 +4,13 @@ async function main(): Promise<number> {
   const tr = await fromEnv();
   const res = await tr.torrentGet(
     [
-      "hashString",
+      "hash_string",
       "name",
-      "isPrivate",
+      "is_private",
     ] as const,
   );
-  const values = res.filter((t) => t.isPrivate)
-    .flatMap((t) => [t.hashString, t.name])
-    .map((v) => `${v}\n`);
+  const values = res.filter((t) => t.is_private)
+    .map((t) => `${t.hash_string}\n${t.name}\n`);
   await ReadableStream.from(values)
     .pipeThrough(new TextEncoderStream())
     .pipeTo(Deno.stdout.writable);

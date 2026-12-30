@@ -1,11 +1,18 @@
-import type { TransmissionMethod, TransmissionRequest } from "./request.ts";
-import type { TransmissionResponse } from "./response.ts";
+import type {
+  TransmissionMethod,
+  TransmissionRequest,
+  TransmissionRequestParamsMap,
+} from "./request.ts";
+import type {
+  TransmissionErrorResponse,
+  TransmissionResponse,
+} from "./response.ts";
 import type {
   TransmissionTorrent,
   TransmissionTorrentIds,
 } from "./transmission.ts";
 import { HeadersBuilder, HttpError } from "@lib/http/index.ts";
-import { env, Tuple } from "@lib/utils/index.ts";
+import { env, infinityRange, Tuple } from "@lib/utils/index.ts";
 
 export interface TransmissionClientOptions {
   url: string;
@@ -17,9 +24,9 @@ function* torrentGetGenerator<
   const KS extends (keyof TransmissionTorrent)[],
 >(
   keys: KS,
-  values: Tuple<TransmissionTorrent, KS>[],
+  values: [string[], ...Tuple<TransmissionTorrent, KS>[]],
 ): Generator<Pick<TransmissionTorrent, KS[number]>, void, unknown> {
-  for (let i = 0; i < values.length; i++) {
+  for (let i = 1; i < values.length; i++) {
     const tuple = values[i];
     const torrent: Pick<TransmissionTorrent, KS[number]> = Object.create(null);
     for (let j = 0; j < keys.length; j++) {
@@ -27,6 +34,15 @@ function* torrentGetGenerator<
       torrent[key] = tuple[j] as TransmissionTorrent[typeof key];
     }
     yield torrent;
+  }
+}
+
+export class TransmissionRpcError extends Error {
+  error: TransmissionErrorResponse["error"];
+
+  constructor(error: TransmissionErrorResponse["error"]) {
+    super(error.message);
+    this.error = error;
   }
 }
 
@@ -77,21 +93,21 @@ class TransmissionRpcClient implements TransmissionClient {
 
   #headers: Headers;
 
+  #ids: Iterator<number, never, unknown>;
+
   constructor({ url, password, username }: TransmissionClientOptions) {
     this.#url = new URL("/transmission/rpc", url);
     this.#headers = new HeadersBuilder()
       .basic(username, password)
       .json()
       .build();
+    this.#ids = infinityRange();
   }
 
   async init() {
     try {
-      await this.#fetch({
-        method: "session-get",
-        arguments: {
-          fields: ["version", "session-id"],
-        },
+      await this.#fetch("session_get", {
+        fields: ["version", "session_id"],
       });
     } catch (error) {
       if (error instanceof HttpError) {
@@ -108,17 +124,14 @@ class TransmissionRpcClient implements TransmissionClient {
     fields: KS,
     ids?: TransmissionTorrentIds,
   ): Promise<IteratorObject<Pick<TransmissionTorrent, KS[number]>>> {
-    const res = await this.#fetch({
-      method: "torrent-get",
-      arguments: {
-        ids,
-        fields,
-        format: "table",
-      },
+    const res = await this.#fetch("torrent_get", {
+      ids,
+      fields,
+      format: "table",
     });
     return torrentGetGenerator(
       fields,
-      res.arguments.torrents.slice(1) as Tuple<TransmissionTorrent, KS>[],
+      res.result.torrents as [string[], ...Tuple<TransmissionTorrent, KS>[]],
     );
   }
 
@@ -126,12 +139,9 @@ class TransmissionRpcClient implements TransmissionClient {
     ids: TransmissionTorrentIds,
     trackerList: string[],
   ): Promise<void> {
-    const res = await this.#fetch({
-      method: "torrent_set",
-      arguments: {
-        ids,
-        tracker_list: trackerList.join("\n\n"),
-      },
+    const res = await this.#fetch("torrent_set", {
+      ids,
+      tracker_list: trackerList.join("\n\n"),
     });
     console.error(res);
   }
@@ -140,22 +150,27 @@ class TransmissionRpcClient implements TransmissionClient {
     ids: TransmissionTorrentIds,
     deleteLocalData = false,
   ): Promise<void> {
-    const res = await this.#fetch({
-      method: "torrent_remove",
-      arguments: {
-        ids,
-        delete_local_data: deleteLocalData,
-      },
+    const res = await this.#fetch("torrent_remove", {
+      ids,
+      delete_local_data: deleteLocalData,
     });
     console.error(res);
   }
 
   async #fetch<K extends TransmissionMethod>(
-    body: TransmissionRequest<K>,
+    method: K,
+    params: TransmissionRequestParamsMap[K],
   ): Promise<TransmissionResponse<K>> {
     const req = new Request(this.#url, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify(
+        {
+          method,
+          params,
+          id: this.#ids.next().value,
+          jsonrpc: "2.0",
+        } satisfies TransmissionRequest<K>,
+      ),
       headers: this.#headers,
     });
     const res = await fetch(req);
@@ -163,9 +178,13 @@ class TransmissionRpcClient implements TransmissionClient {
     if (sessionId !== null) {
       this.#headers.set("X-Transmission-Session-Id", sessionId);
     }
-    if (res.ok) {
-      return res.json();
+    if (!res.ok) {
+      throw new HttpError(req, res);
     }
-    throw new HttpError(req, res);
+    const json = await res.json();
+    if ((json as TransmissionErrorResponse).error !== undefined) {
+      throw new TransmissionRpcError((json as TransmissionErrorResponse).error);
+    }
+    return json;
   }
 }
