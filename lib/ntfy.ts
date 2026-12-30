@@ -1,4 +1,4 @@
-import { env, isRequired } from "@lib/utils/index.ts";
+import { Env, isRequired } from "@lib/utils/index.ts";
 import { HeadersBuilder, HttpError } from "@lib/http/index.ts";
 
 export interface NtfyClientFactoryOptions {
@@ -54,9 +54,9 @@ export class NtfyClientFactory {
 
   static fromEnv(): NtfyClientFactory {
     return new NtfyClientFactory({
-      rootUrl: env.getString("NTFY_URL"),
-      token: env.getString("NTFY_TOKEN"),
-      timeout: env.getFloat("NTFY_TIMEOUT", 10_000),
+      rootUrl: Env.getString("NTFY_URL"),
+      token: Env.getString("NTFY_TOKEN"),
+      timeout: Env.getFloat("NTFY_TIMEOUT", 10_000),
     });
   }
 
@@ -79,7 +79,7 @@ export class NtfyClientFactory {
   }
 
   envTopic(): NtfyClient {
-    return this.withTopic(env.getString("NTFY_TOPIC"));
+    return this.withTopic(Env.getString("NTFY_TOPIC"));
   }
 }
 

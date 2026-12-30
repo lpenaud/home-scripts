@@ -7,7 +7,7 @@ import {
   NotAllowedMethodRoute,
   URLPatternHttpRoute,
 } from "./route.ts";
-import { INTERNAL_SERVER_ERROR, NOT_FOUND } from "./status.ts";
+import { INTERNAL_SERVER_ERROR } from "./status.ts";
 
 async function handleError<D, N>(
   route: HttpRoute<D, N>,
@@ -124,12 +124,6 @@ export class RouterBuilder<D = unknown> {
       );
       return res;
     });
-  }
-
-  notFound(): this {
-    return this.afterAll(({ res }) =>
-      res === null ? NOT_FOUND.toResponse() : res
-    );
   }
 
   build(): HttpRoute<unknown, unknown> {

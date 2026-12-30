@@ -12,7 +12,7 @@ import type {
   TransmissionTorrentIds,
 } from "./transmission.ts";
 import { HeadersBuilder, HttpError } from "@lib/http/index.ts";
-import { env, infinityRange, Tuple } from "@lib/utils/index.ts";
+import { Env, infinityRange, Tuple } from "@lib/utils/index.ts";
 
 export interface TransmissionClientOptions {
   url: string;
@@ -80,9 +80,9 @@ export interface TransmissionClient {
 
 export async function fromEnv(): Promise<TransmissionClient> {
   const client = new TransmissionRpcClient({
-    url: env.getString("TR_URL"),
-    username: env.getString("TR_USER"),
-    password: env.getString("TR_PASS"),
+    url: Env.getString("TR_URL"),
+    username: Env.getString("TR_USER"),
+    password: Env.getString("TR_PASS"),
   });
   await client.init();
   return client;
