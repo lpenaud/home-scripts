@@ -8,7 +8,6 @@ export type SignalName = keyof typeof SignalEnum;
 export type SignalValue = (typeof SignalEnum)[SignalName];
 
 export class SignalAbortController {
-
   #controller: AbortController;
 
   get signal(): AbortSignal {
@@ -32,11 +31,13 @@ export class SignalAbortController {
       .listen("SIGINT")
       .listen("SIGTERM");
   }
-  
+
   #handle(signal: SignalName): void {
     if (this.#called) {
+      console.error(`Received signal ${signal} again, forcing exit...`);
       Deno.exit(128 + SignalEnum[signal]);
     }
+    console.error(`Received signal ${signal}, try to gratefully shutdown...`);
     this.#called = true;
     this.#controller.abort(signal);
   }
