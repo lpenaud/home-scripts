@@ -1,12 +1,12 @@
+import { NtfyClient } from "@lib/ntfy.ts";
+import { isRequired } from "@lib/utils/utils.ts";
 import {
   HttpHandlerContext,
   HttpHandlerResult,
   HttpRoute,
   RouterBuilder,
-  statusResponse,
-} from "@lib/http.ts";
-import { NtfyClient } from "@lib/ntfy.ts";
-import { isRequired } from "@lib/utils.ts";
+  Status,
+} from "@lib/http/index.ts";
 
 export interface WasherRouteOptions {
   ntfyClient: NtfyClient;
@@ -60,16 +60,16 @@ class WasherRoute implements HttpRoute<WasherRouteSearchParams, never> {
           "La lessive commence",
         );
       }
-      return statusResponse(200);
+      return Status.OK.toRouterResponse();
     }
     // If the washing machine not start
     // Then just ignore
     if (this.#start === null) {
-      return statusResponse(200);
+      return Status.OK.toRouterResponse();
     }
     if (this.#lowPowerSince === null) {
       this.#lowPowerSince = Temporal.Now.instant();
-      return statusResponse(200);
+      return Status.OK.toRouterResponse();
     }
     const lowPowerPeriod = this.#lowPowerSince.until(Temporal.Now.instant(), {
       largestUnit: "minutes",
@@ -94,7 +94,7 @@ class WasherRoute implements HttpRoute<WasherRouteSearchParams, never> {
       this.#start = null;
       this.#lowPowerSince = null;
     }
-    return statusResponse(200);
+    return Status.OK.toRouterResponse();
   }
 }
 
@@ -115,7 +115,10 @@ export function getWasherRouter(
     )
     .addHandler<WasherRouteSearchParams>(({ data }) => {
       const apower = parseFloat(data.search.groups.apower as string);
-      return Number.isNaN(apower) ? statusResponse(400) : {
+      if (Number.isNaN(apower)) {
+        return Status.BAD_REQUEST.toRouterResponse();
+      }
+      return {
         next: {
           apower,
         },

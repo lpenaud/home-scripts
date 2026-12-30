@@ -1,49 +1,13 @@
-import { STATUS_TEXT, StatusCode } from "@std/http";
-import { MaybeAsync } from "./utils.ts";
-
-export function statusResponse(code: StatusCode): HttpHandlerFinalResult {
-  const text = STATUS_TEXT[code];
-  return {
-    res: new Response(`${code} ${text}`, {
-      status: code,
-      statusText: text,
-    }),
-  };
-}
-
-interface MiddlewareContext {
-  req: Request;
-  remoteAddress: string;
-}
-
-export interface HttpHandlerContext<D> extends MiddlewareContext {
-  data: D;
-}
-
-export interface AfterMiddlewareContext extends MiddlewareContext {
-  res: Response | null;
-}
-
-export interface HttpHandlerFinalResult {
-  res: Response;
-}
-
-export interface HttpHandlerNextResult<N> {
-  next: N;
-}
-
-export type HttpHandlerResult<N> =
-  | null
-  | HttpHandlerNextResult<N>
-  | HttpHandlerFinalResult;
-
-export interface HttpRoute<D = unknown, N = unknown> {
-  handle(ctx: HttpHandlerContext<D>): MaybeAsync<HttpHandlerResult<N>>;
-}
-
-export type AfterMiddleware = (
-  ctx: AfterMiddlewareContext,
-) => MaybeAsync<Response | null>;
+import {
+  AfterMiddleware,
+  AfterMiddlewareContext,
+  HttpHandlerContext,
+  HttpHandlerResult,
+  HttpRoute,
+  NotAllowedMethodRoute,
+  URLPatternHttpRoute,
+} from "./route.ts";
+import { INTERNAL_SERVER_ERROR, NOT_FOUND } from "./status.ts";
 
 async function handleError<D, N>(
   route: HttpRoute<D, N>,
@@ -53,7 +17,7 @@ async function handleError<D, N>(
     return await route.handle(options);
   } catch (error) {
     console.error(error);
-    return statusResponse(500);
+    return INTERNAL_SERVER_ERROR.toRouterResponse();
   }
 }
 
@@ -105,43 +69,9 @@ class HttpRouter implements HttpRoute {
       }
     } catch (error) {
       console.error(error);
-      return statusResponse(500).res;
+      return INTERNAL_SERVER_ERROR.toResponse();
     }
     return ctx.res;
-  }
-}
-
-class NotAllowedMethodRoute<D> implements HttpRoute<D, D> {
-  #allowedMethods: Set<string>;
-
-  constructor(allowedMethods: string[]) {
-    this.#allowedMethods = new Set(["GET", ...allowedMethods]);
-  }
-
-  handle({ req, data }: HttpHandlerContext<D>): HttpHandlerResult<D> {
-    return this.#allowedMethods.has(req.method)
-      ? { next: data }
-      : statusResponse(405);
-  }
-}
-
-class URLPatternHttpRoute implements HttpRoute<HttpRoute, URLPatternResult> {
-  #pattern: URLPattern;
-
-  constructor(pattern: URLPattern) {
-    this.#pattern = pattern;
-  }
-
-  handle(
-    { req }: HttpHandlerContext<unknown>,
-  ): HttpHandlerResult<URLPatternResult> {
-    const match = this.#pattern.exec(req.url);
-    if (match === null) {
-      return null;
-    }
-    return {
-      next: match,
-    };
   }
 }
 
@@ -198,7 +128,7 @@ export class RouterBuilder<D = unknown> {
 
   notFound(): this {
     return this.afterAll(({ res }) =>
-      res === null ? statusResponse(404).res : res
+      res === null ? NOT_FOUND.toResponse() : res
     );
   }
 

@@ -1,5 +1,5 @@
 import * as env from "./env.ts";
-import { isRequired } from "@lib/utils.ts";
+import { isRequired } from "./utils.ts";
 
 export interface IntlFactoryOptions {
   locale: Intl.Locale;

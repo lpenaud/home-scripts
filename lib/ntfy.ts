@@ -1,5 +1,4 @@
-import * as env from "./env.ts";
-import { isRequired } from "@lib/utils.ts";
+import { env, isRequired } from "@lib/utils/index.ts";
 
 export interface NtfyClientFactoryOptions {
   rootUrl: string;
