@@ -14,7 +14,7 @@ export interface TransmissionClientOptions {
 }
 
 function* torrentGetGenerator<
-  const KS extends (keyof TransmissionTorrent)[]
+  const KS extends (keyof TransmissionTorrent)[],
 >(
   keys: KS,
   values: Tuple<TransmissionTorrent, KS>[],

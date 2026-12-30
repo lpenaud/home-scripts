@@ -1,4 +1,3 @@
-import type { KeysArray } from "@lib/utils/index.ts";
 import type {
   TransmissionTorrent,
   TransmissionTorrentIds,
