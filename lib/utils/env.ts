@@ -1,23 +1,19 @@
+import { isRequired } from "./utils.ts";
+
 export function getInt(name: string, d?: number): number {
   const value = parseInt(Deno.env.get(name) as string);
-  if (!isNaN(value)) {
+  if (Number.isSafeInteger(value)) {
     return value;
   }
-  if (d === undefined) {
-    throw new Error(`${name} is required`);
-  }
-  return d;
+  return isRequired(d, name);
 }
 
 export function getFloat(name: string, d?: number): number {
   const value = parseFloat(Deno.env.get(name) as string);
-  if (!isNaN(value)) {
+  if (Number.isFinite(value)) {
     return value;
   }
-  if (d === undefined) {
-    throw new Error(`${name} is required`);
-  }
-  return d;
+  return isRequired(d, name);
 }
 
 export function getString(name: string, d?: string): string {
@@ -25,8 +21,5 @@ export function getString(name: string, d?: string): string {
   if (value !== undefined) {
     return value;
   }
-  if (d === undefined) {
-    throw new Error(`${name} is required`);
-  }
-  return d;
+  return isRequired(d, name);
 }

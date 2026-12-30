@@ -100,6 +100,7 @@ class TransmissionRpcClient implements TransmissionClient {
     this.#headers = new HeadersBuilder()
       .basic(username, password)
       .json()
+      .acceptJson()
       .build();
     this.#ids = infinityRange();
   }

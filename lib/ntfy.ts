@@ -1,4 +1,5 @@
 import { env, isRequired } from "@lib/utils/index.ts";
+import { HeadersBuilder, HttpError } from "@lib/http/index.ts";
 
 export interface NtfyClientFactoryOptions {
   rootUrl: string;
@@ -61,10 +62,10 @@ export class NtfyClientFactory {
 
   constructor({ rootUrl, token, timeout }: NtfyClientFactoryOptions) {
     this.#rootUrl = new URL(rootUrl);
-    this.#headers = new Headers({
-      "Authorization": `Bearer ${token}`,
-      "Content-Type": "application/json",
-    });
+    this.#headers = new HeadersBuilder()
+      .bearer(token)
+      .json()
+      .build();
     this.#timeout = timeout;
   }
 
@@ -116,15 +117,16 @@ export class NtfyClient {
       tags,
       title,
     };
-    const res = await fetch(this.#rootUrl, {
+    const req = new Request(this.#rootUrl, {
       method: "PUT",
       headers: this.#headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.#timeout),
     });
+    const res = await fetch(req);
     if (!res.ok) {
       console.error(await res.text());
-      throw new Error(`${res.status} ${res.statusText}`);
+      throw new HttpError(req, res);
     }
   }
 }
